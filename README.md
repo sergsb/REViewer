@@ -12,9 +12,12 @@ The center panel is a 2D UMAP scatter plot representing the generated chemical s
 
 ## Installation (from source)
 
+Python 3.9 or newer. Dependencies: numpy, pandas, PyQt6, pyqtgraph, RDKit, umap-learn,
+matplotlib (all resolved automatically; pinned minimums in `requirements.txt` / `pyproject.toml`).
+
 ```bash
 # Clone the repository
-git clone <repo-url>
+git clone https://github.com/sergsb/REViewer.git
 cd REViewer
 
 # Create virtual environment
@@ -24,6 +27,26 @@ source venv/bin/activate  # Linux/macOS
 
 # Install
 pip install -e .
+```
+
+Alternatively, with conda (recommended on Linux, where PyQt6 pulls in system libraries):
+
+```bash
+conda env create -f environment.yml
+conda activate reviewer
+```
+
+On a bare Linux server the Qt platform plugin also needs the usual GL/X11 libraries, e.g. on
+Debian/Ubuntu:
+
+```bash
+sudo apt install libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3
+```
+
+Verify the installation:
+
+```bash
+python -c "import PyQt6, pyqtgraph, umap, rdkit, pandas; print('ok')"
 ```
 
 ## Running
@@ -38,6 +61,67 @@ python -m reviewer
 # Or run the script
 python src/reviewer/app.py
 ```
+
+Then use **Open CSV** and pick a results file (see the next section for the expected format).
+
+## Input data
+
+REViewer reads a **CSV with one molecule per row**. The only hard requirement is a SMILES
+column — you choose which column that is in the loading dialog. Every other numeric column
+becomes available in the "Color by" selector.
+
+It accepts REINVENT 4 output directly:
+
+| Source | Typical columns |
+|---|---|
+| sampling output | `SMILES`, `SMILES_state`, `NLL` |
+| staged-learning summary | `SMILES`, `Scaffold`, `step`, `Score`, one column per scoring component |
+
+### Optional `found` column (chemical-space membership)
+
+If the CSV contains a `found` column, REViewer additionally offers a **Chemical Space Filter** in
+the loading dialog, letting you restrict the projection to molecules that exist in a
+combinatorial space, or keep the in-space/out-of-space proportion when subsampling:
+
+| `found` | Meaning |
+|---|---|
+| `1` | molecule found in the space (synthesisable) |
+| `0` | not found |
+| `-1` | not searched |
+
+This column is produced by `chemspace_search.py` in
+<https://github.com/sergsb/chemspace-priors>, which searches an Enamine-format combinatorial
+space with RDKit `rdSynthonSpaceSearch`. Without it, REViewer works normally and simply reports
+"raw REINVENT data".
+
+### Example datasets
+
+Ready-to-open CSVs (5 000 molecules sampled from each of five priors) are in
+`sampling_from_priors/sampling_out/` of
+<https://github.com/sergsb/chemspace-priors>. The larger Agent-finetuning tables used in the
+paper (~128 000 molecules each, with `found` annotations) are archived with the manuscript.
+
+## Typical workflow
+
+1. **Open CSV** and select the SMILES column.
+2. If prompted, choose whether to keep all molecules, only in-space ones, or a subsample —
+   UMAP on more than ~50 000 molecules is slow, so subsampling is offered automatically.
+3. Wait for fingerprinting and the UMAP projection (progress is shown; a few minutes for tens of
+   thousands of molecules).
+4. Pick a property in **Color by** and narrow the range slider to isolate, for example, only
+   high-scoring molecules.
+5. Select regions with the lasso or rectangle tool, inspect structures in the right-hand panel,
+   and **export the selection to CSV** for follow-up.
+
+## Building a standalone executable
+
+```bash
+pip install -r requirements-build.txt
+pyinstaller reviewer.spec
+```
+
+The bundle appears in `dist/`.
+
 ## License
 
 MIT
